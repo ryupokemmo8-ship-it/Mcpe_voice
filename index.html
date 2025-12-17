@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Minecraft Voice</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0f172a;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+    }
+
+    h2 { margin-bottom: 10px; }
+
+    input, button {
+      padding: 10px;
+      font-size: 16px;
+      margin: 5px;
+      border-radius: 6px;
+      border: none;
+    }
+
+    button {
+      background: #22c55e;
+      color: black;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #16a34a;
+    }
+
+    .box {
+      background: #020617;
+      padding: 20px;
+      border-radius: 10px;
+      width: 90%;
+      max-width: 320px;
+      text-align: center;
+    }
+
+    audio {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="box">
+    <h2>🎙️ Minecraft Voice</h2>
+
+    <input id="room" placeholder="Código da sala">
+    <br>
+    <button onclick="joinRoom()">Entrar na voz</button>
+
+    <p id="status"></p>
+  </div>
+
+<script>
+let peer;
+let localStream;
+
+async function joinRoom() {
+  const room = document.getElementById("room").value.trim();
+  if (!room) return alert("Digite o código da sala");
+
+  document.getElementById("status").innerText = "Ativando microfone...";
+
+  localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+  peer = new Peer(room + "-" + Math.random().toString(36).substring(2), {
+    debug: 1
+  });
+
+  peer.on("open", id => {
+    document.getElementById("status").innerText = "Conectado à sala!";
+  });
+
+  peer.on("call", call => {
+    call.answer(localStream);
+    call.on("stream", playAudio);
+  });
+
+  // Chama todos que entrarem depois
+  peer.on("connection", conn => {
+    const call = peer.call(conn.peer, localStream);
+    call.on("stream", playAudio);
+  });
+
+  // Descoberta simples de peers
+  peer.listAllPeers(peers => {
+    peers
+      .filter(p => p.startsWith(room + "-"))
+      .forEach(p => {
+        const call = peer.call(p, localStream);
+        call.on("stream", playAudio);
+      });
+  });
+}
+
+function playAudio(stream) {
+  const audio = document.createElement("audio");
+  audio.srcObject = stream;
+  audio.autoplay = true;
+  document.body.appendChild(audio);
+}
+</script>
+
+</body>
+  </html>
